@@ -14,3 +14,44 @@ Try running the following commands:
 - Find [dbt events](https://events.getdbt.com) near you
 - Check out [the blog](https://blog.getdbt.com/) for the latest news on dbt's development and best practices
 # Impact-CI-tiktok_models
+
+## v2.1.0: optional daily engagement metrics
+
+```yaml
+packages:
+  - git: https://github.com/Together-NZ/Impact-CI-tiktok_models.git
+    revision: v2.1.0
+```
+
+Declare `ads_engagement_metrics_by_day` in your TikTok raw source, then use:
+
+```sql
+WITH
+{{ tiktok.tk_ads(source_name='tiktok_raw', ad_table_name='ads', campaign_table_name='campaigns', adgroup_table_name='ad_groups') }},
+{{ tiktok.tk_basic_metrics_by_day(source_name='tiktok_raw', table_name='ads_basic_data_metrics_by_day') }},
+{{ tiktok.tk_engagement_by_day(source_name='tiktok_raw', table_name='ads_engagement_metrics_by_day') }},
+{{ tiktok.tk_video_metrics_by_day(source_name='tiktok_raw', table_name='ads_video_play_metrics_by_day') }},
+{{ tiktok.tk_final_calculation(include_engagement=true) }}
+```
+
+The engagement output includes `likes`, `follows`, `comments`,
+`clicks_on_music_disc`, and `profile_visits` as numeric counts. Basic, video,
+and engagement reports retain the latest `_sdc_extracted_at` snapshot per
+ad/day. Engagement joins start from basic metrics and preserve ads without an
+engagement record. Those missing engagement values remain null.
+
+Existing models can continue calling `tk_final_calculation()` without the
+engagement CTE. `tk_engagement_metrics_by_day` is an alias for
+`tk_engagement_by_day`.
+
+### Validation
+
+With Python dependencies `jinja2` and `google-cloud-bigquery` installed and
+`gcloud auth login` completed, run fixture regressions without changing tables:
+
+```bash
+TIKTOK_TEST_PROJECT=your-gcp-project python tests/validate_engagement_bigquery.py
+```
+
+The fixtures cover latest-snapshot deduplication, multiple days for one ad,
+base metrics without engagement, and compatibility with non-engagement models.
