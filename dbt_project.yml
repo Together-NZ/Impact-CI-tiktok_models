@@ -3,7 +3,7 @@ config-version: 2
 # and underscores. A good package name should reflect your organization's
 # name or the intended use of these models
 name: 'tiktok'
-version: '2.2.0'
+version: '2.2.1'
 
 # This setting configures which "profile" dbt uses for this project.
 profile: 'tiktok'

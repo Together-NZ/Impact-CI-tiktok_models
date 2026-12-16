@@ -1,4 +1,8 @@
-{% macro tk_events(source_name, ad_table_name, campaign_table_name, adgroup_table_name, page_event_table_name, in_app_event_table_name) %}
+{% macro tk_events(source_name, ad_table_name, campaign_table_name, adgroup_table_name, page_event_table_name, in_app_event_table_name, funnel_names=none, uppercase_funnel=true, funnel_else='OTHER', funnel_rule='token') %}
+{%- if funnel_names is none -%}
+    {%- set funnel_names = ['consideration', 'awareness', 'intent'] -%}
+{%- endif -%}
+{%- set funnel_sql -%}[{%- for funnel_name in funnel_names -%}'{{ funnel_name | lower }}'{%- if not loop.last -%}, {% endif -%}{%- endfor -%}]{%- endset -%}
 {%- set page_event_names = [
     'complete_payment',
     'page_browse_view',
@@ -109,7 +113,8 @@ final AS (
   LEFT JOIN ad_campaign
     ON events.ad_id = SAFE_CAST(ad_campaign.ad_id AS INT64)
   WHERE events.conversions != 0
-)
+),
+classified AS (
 SELECT * EXCEPT(date, ad_name),
     date AS date,
     ad_name,
@@ -141,4 +146,35 @@ SELECT * EXCEPT(date, ad_name),
     CASE WHEN ARRAY_LENGTH(SPLIT(campaign_name,'_')) <=1 THEN 'Other'
         ELSE SPLIT(campaign_name,'_')[SAFE_OFFSET(1)] END AS campaign_descr
 FROM final
+)
+SELECT
+    classified.*,
+    {% if funnel_rule == 'contact' %}
+    CASE
+        WHEN LOWER(campaign_name) LIKE '%awareness%' OR campaign_name LIKE '%WE%' THEN 'WE'
+        ELSE 'ME'
+    END AS funnel,
+    {% else %}
+    CASE
+        WHEN EXISTS (
+            SELECT 1
+            FROM UNNEST(SPLIT(campaign_name, '_')) AS funnel_part
+            WHERE LOWER(funnel_part) IN UNNEST({{ funnel_sql }})
+        )
+        THEN (
+            SELECT {% if uppercase_funnel %}UPPER(matched_funnel){% else %}matched_funnel{% endif %}
+            FROM UNNEST(SPLIT(campaign_name, '_')) AS matched_funnel
+            WHERE LOWER(matched_funnel) IN UNNEST({{ funnel_sql }})
+            LIMIT 1
+        )
+        ELSE '{{ funnel_else }}'
+    END AS funnel,
+    {% endif %}
+    CASE
+        WHEN channel_map.channel IS NOT NULL THEN channel_map.channel
+        ELSE 'Other'
+    END AS channel
+FROM classified
+LEFT JOIN `together-internal.channel.publisher_channel` AS channel_map
+    ON LOWER(TRIM(classified.publisher)) = LOWER(TRIM(channel_map.publisher))
 {% endmacro %}

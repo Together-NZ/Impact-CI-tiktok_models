@@ -15,12 +15,20 @@ Try running the following commands:
 - Check out [the blog](https://blog.getdbt.com/) for the latest news on dbt's development and best practices
 # Impact-CI-tiktok_models
 
+## v2.2.1: funnel and channel on events
+
+`tk_events` adds `channel` from `together-internal.channel.publisher_channel`,
+the same publisher join the dash table uses. `funnel` uses the dash rule:
+an underscore-separated campaign-name token in `consideration`, `awareness`,
+or `intent`, returned in uppercase, otherwise `OTHER`. A model can pass
+`funnel_names`, `uppercase_funnel`, `funnel_else`, or `funnel_rule='contact'`.
+
 ## v2.2.0: separate event transformation
 
 ```yaml
 packages:
   - git: https://github.com/Together-NZ/Impact-CI-tiktok_models.git
-    revision: v2.2.0
+    revision: v2.2.1
 ```
 
 `tk_events` is a separate model from the spend transformation. It unpivots
