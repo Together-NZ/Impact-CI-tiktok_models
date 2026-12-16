@@ -15,6 +15,35 @@ Try running the following commands:
 - Check out [the blog](https://blog.getdbt.com/) for the latest news on dbt's development and best practices
 # Impact-CI-tiktok_models
 
+## v2.2.0: separate event transformation
+
+```yaml
+packages:
+  - git: https://github.com/Together-NZ/Impact-CI-tiktok_models.git
+    revision: v2.2.0
+```
+
+`tk_events` is a separate model from the spend transformation. It unpivots
+standard page and in-app event counts into one row per ad, day, and event,
+and it derives publisher, media format, audience, creative, and campaign
+description with the same rules as `tk_final_calculation`.
+
+```sql
+{{ config(materialized='table') }}
+
+{{ tiktok.tk_events(
+    source_name='tiktok_raw',
+    ad_table_name='ads',
+    campaign_table_name='campaigns',
+    adgroup_table_name='ad_groups',
+    page_event_table_name='ads_page_event_metrics_by_day',
+    in_app_event_table_name='ads_in_app_event_metrics_by_day'
+) }}
+```
+
+Declare both event tables on the TikTok raw source. Rows with a zero count
+are dropped. Existing spend models are unchanged.
+
 ## v2.1.0: optional daily engagement metrics
 
 ```yaml
